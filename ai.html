@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Tanya Jawab</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; }
+  body {
+    background: #000;
+    color: #f2f2f2;
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+    display: flex;
+    justify-content: center;
+  }
+  .app {
+    width: 100%;
+    max-width: 760px;
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    padding: 16px;
+  }
+  header {
+    padding: 12px 4px 16px;
+    border-bottom: 1px solid #222;
+  }
+  header h1 { font-size: 1.3rem; font-weight: 600; }
+  header p { font-size: 0.85rem; color: #888; margin-top: 4px; }
+  #chat {
+    flex: 1;
+    overflow-y: auto;
+    padding: 16px 0;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .msg {
+    max-width: 85%;
+    padding: 10px 14px;
+    border-radius: 14px;
+    line-height: 1.5;
+    font-size: 0.95rem;
+    white-space: pre-wrap;
+    word-wrap: break-word;
+  }
+  .user { align-self: flex-end; background: #1f6feb; color: #fff; border-bottom-right-radius: 4px; }
+  .bot { align-self: flex-start; background: #161616; border: 1px solid #2a2a2a; border-bottom-left-radius: 4px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; padding-bottom: 10px; }
+  .chip {
+    background: #111; color: #ccc; border: 1px solid #2a2a2a;
+    border-radius: 999px; padding: 6px 12px; font-size: 0.8rem; cursor: pointer;
+  }
+  .chip:hover { border-color: #1f6feb; color: #fff; }
+  form { display: flex; gap: 8px; padding-top: 8px; border-top: 1px solid #222; }
+  input {
+    flex: 1; background: #111; color: #fff; border: 1px solid #333;
+    border-radius: 10px; padding: 12px 14px; font-size: 1rem; outline: none;
+  }
+  input:focus { border-color: #1f6feb; }
+  button.send {
+    background: #1f6feb; color: #fff; border: none; border-radius: 10px;
+    padding: 0 20px; font-size: 1rem; cursor: pointer;
+  }
+  button.send:hover { background: #3b82f6; }
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <h1>Tanya Jawab</h1>
+    <p>Ketik pertanyaan Anda, misalnya tentang waktu, tanggal, atau hitungan matematika.</p>
+  </header>
+
+  <div id="chat"></div>
+
+  <div class="chips" id="chips">
+    <button class="chip" type="button">Jam berapa sekarang?</button>
+    <button class="chip" type="button">Hari ini tanggal berapa?</button>
+    <button class="chip" type="button">Hitung 25 * 4 + 10</button>
+    <button class="chip" type="button">Siapa presiden pertama Indonesia?</button>
+  </div>
+
+  <form id="form" autocomplete="off">
+    <input id="input" type="text" placeholder="Tulis pertanyaan..." required>
+    <button class="send" type="submit">Kirim</button>
+  </form>
+</div>
+
+<script>
+  const chat = document.getElementById('chat');
+  const form = document.getElementById('form');
+  const input = document.getElementById('input');
+
+  const knowledge = [
+    { k: ['presiden pertama'], a: 'Presiden pertama Indonesia adalah Soekarno.' },
+    { k: ['ibu kota indonesia', 'ibukota indonesia'], a: 'Ibu kota Indonesia saat ini adalah Jakarta, dengan Ibu Kota Nusantara (IKN) sedang dibangun sebagai ibu kota baru.' },
+    { k: ['proklamasi'], a: 'Indonesia memproklamasikan kemerdekaan pada 17 Agustus 1945.' },
+    { k: ['ibu kota jepang'], a: 'Ibu kota Jepang adalah Tokyo.' },
+    { k: ['ibu kota prancis', 'ibu kota perancis'], a: 'Ibu kota Prancis adalah Paris.' },
+    { k: ['gunung tertinggi di indonesia'], a: 'Puncak Jaya (Carstensz Pyramid) di Papua, sekitar 4.884 meter.' },
+    { k: ['gunung tertinggi di dunia'], a: 'Gunung Everest, sekitar 8.849 meter.' },
+    { k: ['jumlah provinsi'], a: 'Indonesia memiliki 38 provinsi.' },
+    { k: ['planet terbesar'], a: 'Planet terbesar di tata surya adalah Jupiter.' },
+    { k: ['siapa kamu', 'kamu siapa'], a: 'Saya asisten tanya jawab sederhana yang berjalan di browser Anda.' },
+    { k: ['halo', 'hai', 'hello'], a: 'Halo! Ada yang bisa saya bantu?' },
+    { k: ['terima kasih', 'makasih'], a: 'Sama-sama!' }
+  ];
+
+  function add(text, cls) {
+    const d = document.createElement('div');
+    d.className = 'msg ' + cls;
+    d.textContent = text;
+    chat.appendChild(d);
+    chat.scrollTop = chat.scrollHeight;
+  }
+
+  function calc(q) {
+    const m = q.replace(/,/g, '.').replace(/[xX×]/g, '*').replace(/[:÷]/g, '/');
+    const expr = m.match(/[\d\s+\-*/().%]{3,}/);
+    if (!expr) return null;
+    const e = expr[0].trim();
+    if (!/\d/.test(e) || !/[+\-*/%]/.test(e)) return null;
+    try {
+      const r = Function('"use strict"; return (' + e + ')')();
+      if (typeof r === 'number' && isFinite(r)) return e + ' = ' + Math.round(r * 1e10) / 1e10;
+    } catch (err) {}
+    return null;
+  }
+
+  function answer(q) {
+    const s = q.toLowerCase().trim();
+    const now = new Date();
+
+    if (/jam berapa|pukul berapa|waktu sekarang/.test(s))
+      return 'Sekarang pukul ' + now.toLocaleTimeString('id-ID') + '.';
+    if (/tanggal berapa|hari apa|tanggal hari ini|hari ini/.test(s))
+      return 'Hari ini ' + now.toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }) + '.';
+
+    if (/hitung|berapa|\d\s*[+\-*/x×:÷]\s*\d/.test(s)) {
+      const c = calc(s);
+      if (c) return c;
+    }
+
+    for (const item of knowledge)
+      if (item.k.some(w => s.includes(w))) return item.a;
+
+    return 'Maaf, saya belum tahu jawabannya. Coba tanyakan tentang waktu, tanggal, hitungan, atau pengetahuan umum sederhana.';
+  }
+
+  function ask(q) {
+    add(q, 'user');
+    setTimeout(() => add(answer(q), 'bot'), 300);
+  }
+
+  form.addEventListener('submit', e => {
+    e.preventDefault();
+    const q = input.value.trim();
+    if (!q) return;
+    input.value = '';
+    ask(q);
+  });
+
+  document.getElementById('chips').addEventListener('click', e => {
+    if (e.target.classList.contains('chip')) ask(e.target.textContent);
+  });
+
+  add('Halo! Silakan ajukan pertanyaan Anda.', 'bot');
+</script>
+</body>
+</html>
